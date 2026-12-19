@@ -1,69 +1,50 @@
 # NXP Maze Solver
 
-**Etapa 1 · Line follower pe FRDM-MCXN947**
+La [NXP Maze Solver Hackathon](docs/hackathon.md) lucrăm la un robot care trebuie să găsească drumul printr-un labirint de linii. În prima etapă ne ocupăm de urmărirea liniei între două intersecții.
 
-Robotul citește o bară cu opt senzori la fiecare 5 ms și ajustează separat viteza roților pentru a ține linia între senzorii centrali.
+Folosim o placă **FRDM-MCXN947**, opt senzori în față și câte un motor pentru fiecare roată din spate. Codul în C de pe placă reglează separat cele două motoare. Cu un mic program în Python putem vedea pe laptop ce citește fiecare senzor.
 
-[Pornire și calibrare](docs/testare.md) · [Pini și algoritm](docs/hardware.md) · [Regulament și program](docs/hackathon.md) · [Firmware](https://github.com/AceDimi2005/NXP-Maze-Solver/releases/latest)
+<img src="docs/images/robot.jpg" width="510" alt="Robotul echipei văzut din față. Bara roșie de senzori se află sub marginea șasiului.">
 
-<p align="center">
-  <img src="docs/images/robot.jpg" width="610" alt="Robotul văzut din față, cu bara de senzori sub șasiu și cablul colorat conectat la shield">
-</p>
+## Demo-uri
 
-## Ce am verificat
+### Ce văd cei opt senzori
 
-| Probă | Rezultat |
-| --- | --- |
-| Compilare Release | 0 erori, 0 avertismente. O copie curată a produs același binar de 11.272 de octeți. |
-| Programare | LinkServer a verificat codul și datele în memoria flash a plăcii. |
-| Senzori | Toate cele 8 canale au comutat între cele două suprafețe. Am păstrat [299 de citiri USB](docs/data/calibrare.csv). |
-| Control | Testele pe calculator verifică pornirea, oprirea, recuperarea liniei și 65.536 de perechi de măști. |
-| Traseu | Mai avem de verificat sensul fizic al roților, virajele și viteza sub sarcină. |
+Am testat bara pe alb și pe negru, cu motoarele oprite. Toți cei opt senzori au schimbat valoarea. În animația de mai jos am redat zece secunde din [citirile înregistrate prin USB](docs/data/calibrare.csv). La citirea 265, doar cei doi senzori din dreapta mai indică negru.
 
-Versiunea curentă încearcă să treacă drept peste intersecții scurte. Alegerea ramurilor și memorarea traseului prin labirint sunt etape viitoare.
+![Citirile 259–298, în ordinea S17–S10. Fiecare pătrat arată nivelul unui senzor, de patru ori pe secundă.](docs/images/proba-usb.gif)
 
-## Primul test fără motoare
+Pentru a vedea valorile în timp real pe Mac, conectează placa prin USB, lasă DIP 1 pe OFF și rulează `python3 tools/live.py`. [Ghidul de testare](docs/testare.md#citiri-prin-usb) explică și varianta din terminal.
 
-1. Lasă bateria deconectată și comutatorul **DIP 1 pe OFF**. Conectează USB la MCU-Link, J17.
-2. Dacă placa are deja firmware-ul, deschide monitorul pe Mac din rădăcina proiectului cu `python3 tools/live.py`. Ai nevoie de Python 3.10+ și Tkinter.
-3. Glisează [linia de probă A4](output/pdf/linie-test-A4.pdf) pe sub bara de senzori. Pentru o linie neagră sub cei doi senzori centrali, caută modelul din tabel.
+### Cum corectăm direcția
 
-| Stânga · S17 | S16 | S15 | S14 | S13 | S12 | S11 | S10 · Dreapta |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 0 | 0 | **1** | **1** | 0 | 0 | 0 |
+Am rulat pe calculator același [cod de control](source/line_follower.c) pe care l-am încărcat pe placă. Am simulat o linie neagră pe alb și am păstrat fiecare poziție timp de 250 ms. Acestea sunt comenzile PWM la sfârșitul fiecărui interval.
 
-În monitor, `0` reprezintă alb și `1` negru. Firmware-ul stabilește polaritatea la fiecare start. Pentru proba cu motoarele alimentate, urmează [pașii cu roțile ridicate](docs/testare.md#pornire-și-oprire).
+| Unde apare linia | Roata stângă | Roata dreaptă |
+| --- | ---: | ---: |
+| În centru, sub S14 și S13 | 36% | 36% |
+| La dreapta, sub S12 | 45% | 15% |
+| La stânga, sub S15 | 15% | 45% |
 
-## Compilare și încărcare
+Când linia ajunge sub S12, robotul trebuie să vireze spre dreapta. De aceea motorul din stânga primește comanda mai mare. Viteza reală a roților rămâne de măsurat pe traseu.
 
-Mediul verificat a fost MCUXpresso IDE 25.6.136, SDK FRDM-MCXN947 26.09.00 și LinkServer 25.6.131 pe macOS. Pentru compilare, proiectul include sursele necesare din SDK.
+## Ce am făcut până acum
 
-```sh
-git clone https://github.com/AceDimi2005/NXP-Maze-Solver.git hackaton
-```
+La montaj am găsit două descrieri diferite pentru M1 și M2 în ghidurile kitului. Am urmărit firele din [fotografia motoarelor](docs/images/motoare.jpg) și am configurat M1 pentru dreapta și M2 pentru stânga. Putem inversa sensul fiecărei roți din comutatoare, fără să schimbăm firele.
 
-1. În MCUXpresso, importă directorul clonat prin **File → Import → Existing Projects into Workspace**. Numele intern al proiectului este `hackaton`.
-2. Selectează **Release** și **Build Project**. Rezultatul este `Release/hackaton.axf`.
-3. Cu DIP 1 pe OFF, programează placa prin MCU-Link. Dacă folosești LinkServer din terminal, verifică întâi placa listată. Comenzile presupun o singură placă și se rulează din directorul `hackaton`.
+Pe placă, [bucla de control](source/hackaton.c) citește senzorii la fiecare 5 ms. Pentru fiecare senzor luăm valoarea care a apărut de cel puțin două ori în ultimele trei citiri. Așa evităm ca o singură citire greșită să schimbe direcția. Dacă pierdem linia într-un viraj, robotul o caută în ultima direcție cunoscută timp de cel mult 220 ms, apoi oprește motoarele.
 
-```sh
-LinkServer probes
-LinkServer flash MCXN947:FRDM-MCXN947 load Release/hackaton.axf
-LinkServer flash MCXN947:FRDM-MCXN947 verify Release/hackaton.axf
-```
+Am încărcat firmware-ul pe placă, am verificat memoria flash și am testat senzorii prin USB.
 
-După verificare, apasă RESET pe FRDM cu DIP 1 pe OFF pentru a relua execuția. Monitorul USB afișează `IDLE` în repaus. Dacă vezi `LOCK`, readu DIP 1 pe OFF.
+## Ce urmează
 
-## Unde găsești codul
+Următoarea probă este cu roțile ridicate, ca să confirmăm sensul fiecărui motor. Apoi putem regla virajele pe traseu. Deocamdată, la o intersecție scurtă robotul încearcă să meargă drept. Alegerea drumului prin labirint urmează după testele de mers.
 
-| Fișier | Responsabilitate |
-| --- | --- |
-| [hackaton.c](source/hackaton.c) | Temporizare, filtrare, semnalizare și mesaje UART |
-| [robot.c](source/robot.c) | GPIO, comutatoare și comanda celor două punți DRV8833 |
-| [line_follower.c](source/line_follower.c) | Detectarea liniei, regulatorul PD și oprirea automată |
-| [live.py](tools/live.py) și [sensors.py](tools/sensors.py) | Afișaj grafic și monitor în terminal |
-| [test_line_follower.c](tests/test_line_follower.c) | Probe reproductibile pe calculator |
+## Documentație
 
-## Surse și licențe
+- [Compilare, încărcare pe placă și prima probă](docs/testare.md)
+- [Fotografii, conexiuni și regulatorul PD](docs/hardware.md)
+- [Regulamentul, programul și ghidurile kitului](docs/hackathon.md)
+- [Firmware și foaia de test A4](https://github.com/AceDimi2005/NXP-Maze-Solver/releases/latest)
 
-[Regulamentul organizatorilor](https://docs.google.com/document/d/165Z-VcGMXJidvzmI2Dk4zI8RNZyMMqhIpbg7GG3qH3w/edit) și [ghidul kitului](https://gitfront.io/r/cristiannxp/xHvo63TFm7h4/NXP-Linefollower/) descriu evenimentul și montajul. Fotografiile provin din filmarea robotului echipei. Fișierele NXP și Arm păstrează mențiunile de copyright și licențele din antete, inclusiv [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) și [Apache-2.0](LICENSES/Apache-2.0.txt).
+Fotografiile provin din filmarea echipei. Fișierele NXP și Arm păstrează licențele din antete, inclusiv [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) și [Apache-2.0](LICENSES/Apache-2.0.txt).

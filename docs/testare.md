@@ -2,6 +2,27 @@
 
 [Înapoi la proiect](../README.md) · [Pini și algoritm](hardware.md)
 
+## Compilare și încărcare
+
+Mediul verificat a fost MCUXpresso IDE 25.6.136, SDK FRDM-MCXN947 26.09.00 și LinkServer 25.6.131 pe macOS. Pentru compilare, proiectul include sursele necesare din SDK.
+
+```sh
+git clone https://github.com/AceDimi2005/NXP-Maze-Solver.git hackaton
+cd hackaton
+```
+
+1. În MCUXpresso, importă directorul clonat prin **File → Import → Existing Projects into Workspace**. Numele intern al proiectului este `hackaton`.
+2. Selectează **Release** și **Build Project**. Rezultatul este `Release/hackaton.axf`.
+3. Cu DIP 1 pe OFF, programează placa prin MCU-Link. Dacă folosești LinkServer din terminal, verifică întâi placa listată. Comenzile presupun o singură placă și se rulează din directorul `hackaton`.
+
+```sh
+LinkServer probes
+LinkServer flash MCXN947:FRDM-MCXN947 load Release/hackaton.axf
+LinkServer flash MCXN947:FRDM-MCXN947 verify Release/hackaton.axf
+```
+
+După verificare, apasă RESET pe FRDM cu DIP 1 pe OFF pentru a relua execuția. Monitorul USB afișează `IDLE` în repaus. Dacă vezi `LOCK`, readu DIP 1 pe OFF.
+
 ## Pornire și oprire
 
 Folosește blocul albastru cu patru comutatoare de lângă mufa galbenă. Numerele sunt cele tipărite pe bloc, iar ON este marcat pe una dintre laturi.
@@ -50,17 +71,17 @@ Pentru citire directă, deschide portul serial MCU-Link la **115200, 8N1**. În 
 
 Rezultatele confirmă că fiecare canal a comutat. O citire centrată izolată nu validează un start și nici urmărirea în mers. Pentru a confirma orientarea, acoperă întâi doar capătul stâng al barei, apoi pe cel drept. Verifică dacă schimbarea apare la capătul corespunzător în fereastră.
 
-## Cod și teste
+## Teste pe calculator
 
-- `source/robot.c` configurează intrările, ordinea senzorilor și PWM la 1 kHz pe CTIMER0.
-- `source/hackaton.c` citește la fiecare 5 ms și filtrează fiecare bit prin vot majoritar între ultimele trei eșantioane.
-- `source/line_follower.c` stabilește polaritatea la start și corectează direcția cu un regulator PD. Viteza de bază este 36% PWM, cu limita de 55% pe roată. Aceste valori sunt inițiale. La pierderea liniei, căutarea în ultima direcție cunoscută durează cel mult 220 ms. Pe o zonă lată cu cel puțin șase senzori activi, deplasarea dreaptă este limitată la 110 ms.
+Am testat [regulatorul](../source/line_follower.c) separat de placă. [Testele în C](../tests/test_line_follower.c) acoperă pornirea, oprirea și pierderea liniei. Pentru toate cele 65.536 de perechi posibile de citiri consecutive, verifică limitele PWM, simetria stânga–dreapta și comportamentul la inversarea polarității.
 
-În MCUXpresso, selectează proiectul `hackaton`, apoi Refresh și Build Project în configurația Release. Fișierul de programat este `Release/hackaton.axf`. Driverul CTIMER a fost extras din SDK-ul local NXP 26.09.00.
-
-Pentru testele pe calculator, din directorul proiectului rulează
+Din rădăcina proiectului, rulează
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror -Isource source/line_follower.c tests/test_line_follower.c -o /tmp/hackaton-test
 /tmp/hackaton-test
 ```
+
+## Versiunea verificată pe placă
+
+Compilarea Release dintr-o copie curată a proiectului a produs același binar de 11.272 de octeți, fără erori sau avertismente. LinkServer a verificat codul și datele din memoria flash. [Versiunea v0.1.0](https://github.com/AceDimi2005/NXP-Maze-Solver/releases/tag/v0.1.0) include binarul, sumele de control și foaia de probă.
