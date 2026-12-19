@@ -1,0 +1,23 @@
+# MCUXpresso generated outputs and local debugger settings
+/Debug/
+/Release/
+/.metadata/
+*.launch
+*.jlink
+*.log
+*.su
+*.o
+*.d
+*.axf
+*.bin
+*.map
+
+# Developer machine and private captures
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.[mM][oO][vV]
+/.settings/language.settings.xml
